@@ -209,7 +209,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", e => {
     if (e.repeat) return;
     const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     const pad = drumPads.find(item => item.dataset.key === e.key.toLowerCase());
     if (pad) { e.preventDefault(); triggerDrum(pad); }
   });
@@ -351,6 +351,78 @@ document.addEventListener("DOMContentLoaded", () => {
   whatsappLinks.forEach(link => link.addEventListener("click", () => {
     if (typeof window.gtag === "function") window.gtag("event", "whatsapp_booking_click", { event_category: "booking", event_label: link.textContent.trim() });
   }));
+
+  /* 12. REMOTE TRACKING FORM -> WHATSAPP */
+  const remoteForm = $("#remoteForm");
+  if (remoteForm) {
+    remoteForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const msg = [
+        "Hello Phil Jazzy, I want to order a Remote Drum Track.",
+        "",
+        `Name: ${$("#remoteName").value}`,
+        `Song: ${$("#remoteSong").value}`,
+        `Track link: ${$("#remoteLink").value}`,
+        `Tempo: ${$("#remoteBpm").value || "Not given"} BPM`,
+        `Vibe: ${$("#remoteVibe").value}`,
+        `Deadline: ${$("#remoteDate").value || "Flexible"}`,
+        "",
+        "Please send me a quote and deposit details."
+      ].join("\n");
+      window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+    });
+  }
+
+  /* 13. METRONOME */
+  let metroTimer = null, metroBpm = 92, lastTap = 0, taps = [];
+  const metroToggle = $("#metroToggle"), metroBpmInput = $("#metroBpm"), metroLabel = $("#metroBpmLabel"), metroTap = $("#metroTap");
+  function metroTick() {
+    const ctx = getAudio(); if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "square"; o.frequency.value = 1800;
+    g.gain.setValueAtTime(0.2, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+    o.connect(g); g.connect(getOutput()); o.start(); o.stop(ctx.currentTime + 0.06);
+  }
+  if (metroBpmInput) metroBpmInput.addEventListener("input", () => {
+    metroBpm = Number(metroBpmInput.value);
+    if (metroLabel) metroLabel.textContent = `${metroBpm} BPM`;
+    if (metroTimer) { clearInterval(metroTimer); metroTimer = setInterval(metroTick, 60000 / metroBpm); }
+  });
+  if (metroTap) metroTap.addEventListener("click", () => {
+    const now = Date.now();
+    if (lastTap && now - lastTap < 2000) {
+      taps.push(60000 / (now - lastTap)); if (taps.length > 4) taps.shift();
+      metroBpm = Math.round(taps.reduce((a, b) => a + b, 0) / taps.length);
+      if (metroBpmInput) metroBpmInput.value = metroBpm;
+      if (metroLabel) metroLabel.textContent = `${metroBpm} BPM`;
+    }
+    lastTap = now;
+  });
+  if (metroToggle) metroToggle.addEventListener("click", () => {
+    if (metroTimer) { clearInterval(metroTimer); metroTimer = null; metroToggle.textContent = "Start Metronome"; }
+    else { metroTick(); metroTimer = setInterval(metroTick, 60000 / metroBpm); metroToggle.textContent = "Stop Metronome"; }
+  });
+
+  /* 14. GHANA PRAISE LOOP */
+  let loopTimer = null, loopStep = 0;
+  const loopToggle = $("#loopToggle"), loopStyle = $("#loopStyle");
+  function loopTick() {
+    const style = loopStyle ? loopStyle.value : "praise";
+    const patterns = {
+      praise: ["kick", "hihat", "snare", "hihat", "kick", "hihat", "snare", "hihat"],
+      worship: ["kick", "hihat", "hihat", "snare", "hihat", "hihat", "kick", "snare"],
+      afro: ["kick", "hihat", "kick", "snare", "hihat", "kick", "hihat", "snare"]
+    };
+    const pat = patterns[style] || patterns.praise;
+    const sound = pat[loopStep % 8];
+    if (drumSounds[sound]) drumSounds[sound]();
+    loopStep++;
+  }
+  if (loopToggle) loopToggle.addEventListener("click", () => {
+    if (loopTimer) { clearInterval(loopTimer); loopTimer = null; loopToggle.textContent = "Play Loop"; }
+    else { loopStep = 0; loopTick(); loopTimer = setInterval(loopTick, 320); loopToggle.textContent = "Stop Loop"; }
+  });
+
   document.documentElement.classList.add("js-ready");
   console.log("Phil Jazzy website JavaScript loaded successfully.");
 });
